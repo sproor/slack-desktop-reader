@@ -1,0 +1,36 @@
+{
+  "name": "slack-desktop-reader",
+  "version": "0.1.0",
+  "description": "Read Slack messages and threads by link from an AI agent, using your own signed-in Slack session",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sproor/slack-desktop-reader.git"
+  },
+  "keywords": [
+    "slack",
+    "mcp",
+    "electron",
+    "ai-agents"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "mcp": "node mcp.mjs",
+    "test:renderer": "electron scripts/check-renderer.mjs",
+    "test:app": "node --test scripts/check-app.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "electron": "45.7.0"
+  }
+}
