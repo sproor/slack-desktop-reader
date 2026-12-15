@@ -8,7 +8,7 @@ import {
   threadMessage, workspaceWebUrl,
 } from './message.mjs';
 import { socketPath } from './local.mjs';
-import { clientWorkspaceUrl, isSignInPage, savedWorkspaceUrl } from './navigation.mjs';
+import { clientWorkspaceUrl, isAllowedRequest, isSignInPage, savedWorkspaceUrl } from './navigation.mjs';
 
 const signInUrl = 'https://slack.com/signin';
 const slackHome = 'https://app.slack.com/';
@@ -283,6 +283,8 @@ async function start() {
   const slackSession = session.fromPartition(preferences.partition);
   slackSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   slackSession.setPermissionCheckHandler(() => false);
+  // The app only reads. Whatever is typed or clicked in a Slack page, nothing that would send or change something leaves it.
+  slackSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !isAllowedRequest(details.url) }));
   // Chromium downloads a spelling dictionary from Google for each language, even while the spell checker is off.
   slackSession.setSpellCheckerLanguages([]);
   const lastWorkspaceFile = join(app.getPath('userData'), 'last-workspace');

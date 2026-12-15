@@ -46,6 +46,12 @@ const addLater = (content, time) => `<script>setTimeout(() => thread.insertAdjac
 // Like Slack, hides the channel next to a thread in a narrow window.
 const narrow = '<script>if (innerWidth < 1000) document.querySelector("[data-msg-ts]").remove()</script>';
 
+// Like Slack's client, calls its Web API and opens its live connection before the message shows.
+const callsSlack = `<script>Promise.allSettled([
+  ...['conversations.history', 'chat.postMessage', 'reactions.add', 'conversations.mark'].map((method) => fetch('/api/' + method, { method: 'POST' })),
+  new Promise((resolve) => Object.assign(new WebSocket('wss://wss-primary.slack.com/'), { onclose: resolve })),
+]).then(() => document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(row(root, 'Hello'))}))</script>`;
+
 // What the client shows for a link into each of these workspaces.
 const clientPages = {
   message: row(root, 'Hello'),
@@ -54,6 +60,7 @@ const clientPages = {
   alone: row(root, 'Question') + narrow + threadPane(row(root, 'Question')),
   unconfirmed: threadPane(row(root, 'Question')) + addLater(replies, 5000),
   empty: '<p>Loading</p>',
+  writes: callsSlack,
 };
 const links = '<script>setTimeout(() => { open("https://external.example/popup"); open("http://plain.example/"); open("file:///etc/passwd");'
   + ' open("https://files.slack.com/report"); location.href = "https://external.example/page"; }, 300)</script>';
@@ -126,6 +133,10 @@ before(async () => {
   const [key, cert] = [join(home, 'key.pem'), join(home, 'cert.pem')];
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=slack.com', '-keyout', key, '-out', cert], { stdio: 'ignore' });
   slack = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, answer);
+  slack.on('upgrade', (request, socket) => {
+    requests.push(request.headers.host + new URL(request.url, 'https://slack.com').pathname);
+    socket.destroy();
+  });
   await new Promise((resolve) => slack.listen(0, '127.0.0.1', resolve));
 
   app = startApp();
@@ -188,6 +199,13 @@ test('a cancelled read stops at once, also while it waits for its turn', async (
   assert.equal(error, null);
   assert.ok(seconds < 5, `the next read took ${seconds} s`);
   assert.equal(count('late.slack.com/archives/C1/p1760000000000001'), opened, 'a cancelled read in the queue never opens its page');
+});
+
+test('nothing that would send or change something leaves the app', async () => {
+  const { error } = await read('message', 'writes');
+  assert.equal(error, null);
+  assert.equal(count('app.slack.com/api/conversations.history'), 1, 'reading still reaches Slack');
+  assert.deepEqual(requests.filter((request) => /\/api\/(chat|reactions|conversations\.mark)|^wss-/.test(request)), []);
 });
 
 test('a read that waited too long for its turn is told to try again', async () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clientWorkspaceUrl, isSignInPage, savedWorkspaceUrl } from '../navigation.mjs';
+import { clientWorkspaceUrl, isAllowedRequest, isSignInPage, savedWorkspaceUrl } from '../navigation.mjs';
 
 test('recognises the pages Slack shows when the session has expired', () => {
   for (const url of [
@@ -68,5 +68,31 @@ test('restores only the workspace addresses the app writes', () => {
     'https://example.slack.com/\nhttps://evil.example/',
   ]) {
     assert.equal(savedWorkspaceUrl(value), null, value);
+  }
+});
+
+test('lets no Slack request through that would send or change something', () => {
+  for (const method of [
+    'chat.postMessage', 'chat.update', 'chat.delete', 'chat.command', 'reactions.add', 'reactions.remove', 'conversations.mark',
+    'conversations.setTopic', 'conversations.join', 'files.completeUpload', 'files.markRead', 'files.collections.bulkUpdate',
+    'drafts.create', 'users.prefs.set', 'blocks.actions', 'views.submit', 'subscriptions.thread.add',
+  ]) {
+    assert.equal(isAllowedRequest('https://example.slack.com/api/' + method), false, method);
+  }
+  assert.equal(isAllowedRequest('https://slack.com/api/chat.postMessage?_x_id=1'), false);
+  assert.equal(isAllowedRequest('wss://wss-primary.slack.com/?token=1'), false);
+});
+
+test('lets reading, signing in and other sites through', () => {
+  for (const method of [
+    'client.init', 'client.counts', 'conversations.view', 'conversations.history', 'conversations.replies',
+    'conversations.genericInfo', 'ublockworkaround.history', 'users.prefs.get', 'users.settings', 'drafts.list',
+    'conversations.archive.recommendations', 'search.autocomplete', 'auth.signin', 'signup.confirmCode',
+  ]) {
+    assert.equal(isAllowedRequest('https://example.slack.com/api/' + method), true, method);
+  }
+  for (const url of ['https://app.slack.com/client/T123/C123', 'https://example.slack.com/archives/C123/p1760000000000001',
+    'https://edgeapi.slack.com/cache/T123/users/info', 'https://example.com/api/chat.postMessage']) {
+    assert.equal(isAllowedRequest(url), true, url);
   }
 });

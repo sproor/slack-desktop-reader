@@ -2,7 +2,7 @@
 
 Lets an AI agent read a Slack message or a whole thread by its link, using your own signed-in Slack session.
 
-It is a small Electron app that opens the real Slack web client, plus a local [MCP](https://modelcontextprotocol.io) server. You sign in once on Slack’s own page. There is no API key, no Slack app to register and no separate browser to keep open. It only reads: there is no tool for sending or changing anything.
+It is a small Electron app that opens the real Slack web client, plus a local [MCP](https://modelcontextprotocol.io) server. You sign in once on Slack’s own page. There is no API key, no Slack app to register and no separate browser to keep open. It only reads: there is no tool for sending or changing anything, and the app blocks Slack’s own page from doing so too.
 
 > This is an unofficial project. It is not affiliated with or endorsed by Slack. It reads the pages of the Slack web client, so a change in Slack can break it. Check that your workspace’s rules allow tools like this before you use it at work.
 
@@ -100,6 +100,7 @@ One read takes about three seconds, because each one loads the Slack client in a
 - The Slack session stays in the app’s own Chromium profile, in Electron’s user data folder (`~/.config/slack-desktop-reader` on Linux). The app does not read or export passwords, and it only checks that Slack’s session cookie exists.
 - The MCP server talks to the app over a Unix socket in `~/.slack-desktop-reader`, a folder that only your user can open. No network port is opened.
 - Slack pages run with the Chromium sandbox and context isolation on, and without Node.js.
+- The app cancels every request of the Slack page that would send or change something in the workspace: messages, edits, reactions, files, drafts, read marks, settings and the like. It also keeps Slack’s live connection closed, so you do not appear online while it reads. This holds for whatever is typed or clicked in its window. The list of blocked requests is based on the names of Slack’s methods, so a new kind of request could need an update.
 - Links from Slack to other sites open in your system browser. Only Slack itself and its sign-in pages, single sign-on included, open in the app.
 - Whatever the tools return goes to the agent you connected, and so to its model provider.
 - Messages are written by other people and can contain instructions aimed at an agent. The tool descriptions tell agents to treat them as untrusted, but that is not a guarantee.
@@ -124,7 +125,7 @@ None of these contact Slack, so they cannot show that Slack has changed its page
 | --- | --- |
 | `main.mjs` | Electron app: windows, sign-in, the local socket and reading |
 | `message.mjs` | Link parsing and the functions that read Slack’s page |
-| `navigation.mjs` | Recognising sign-in and workspace addresses |
+| `navigation.mjs` | Recognising sign-in and workspace addresses, and the requests the app blocks |
 | `local.mjs` | Private socket folder and the client for it |
 | `mcp.mjs` | MCP server |
 
